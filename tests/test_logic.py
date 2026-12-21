@@ -11,6 +11,7 @@ from pathsense.geometry import (CameraModel, DistanceEstimator, clock_position, 
                                 distance_words)
 from pathsense.planner import CuePlanner
 from pathsense.scene import describe_scene, plural
+from pathsense.speech import Speaker
 from pathsense.tracker import IouTracker
 from pathsense.zones import ZoneAnalyzer, ZoneState
 
@@ -132,6 +133,41 @@ def test_urgent_warning_about_a_still_person_does_not_nag():
     closer = det("person", [450, 50, 850, 719], dist=0.5, angle=0)
     assert p.update([closer], zones(), t=10.0, speaking=False).text.startswith("Stop.")  # 37% closer: repeat
     assert p.update([closer], zones(), t=26.0, speaking=False).urgent                   # after 15 s: repeat
+
+
+def test_a_warning_is_not_cut_off_by_the_next_warning():
+    # Seen on real video: "Stop. Person right in front." then, one frame (0.125 s) later,
+    # "Path blocked, stop." cut the first warning off after its first syllable.
+    p = CuePlanner(PlannerConfig())
+    person = det("person", [450, 50, 850, 719], dist=0.6, angle=0)
+    blocked = zones([[0, 0, 0], [0, 1, 0]], "stop", "Path blocked, stop")
+    first = p.update([person], blocked, t=0.0, speaking=False)
+    assert first.urgent and first.text.startswith("Stop. Person")
+    assert p.update([person], blocked, t=0.125, speaking=True, warning_speaking=True) is None
+    second = p.update([person], blocked, t=2.0, speaking=False)   # first warning finished
+    assert second.urgent and second.text == "Path blocked, stop."
+
+
+def test_speaker_knows_when_a_warning_is_still_being_spoken():
+    class FakeVoice:   # stands in for SAPI: busy from Speak() until `done` is set
+        done = True
+
+        def Speak(self, text, flags):
+            self.done = False
+
+        def WaitUntilDone(self, ms):
+            return self.done
+
+    sp = Speaker(enabled=True)
+    sp.voice = FakeVoice()
+    assert not sp.speaking and not sp.saying_warning
+    sp.say("Stop. Chair right in front.", urgent=True, warning=True)
+    assert sp.speaking and sp.saying_warning
+    sp.say("I can see a chair.", urgent=True, reason="you asked: describe")   # an answer, not a warning
+    assert sp.speaking and not sp.saying_warning
+    sp.say("Careful. Chair very close, slightly left.", urgent=True, warning=True)
+    sp.voice.done = True
+    assert not sp.speaking and not sp.saying_warning
 
 
 def test_waits_while_speaking_and_respects_gap():

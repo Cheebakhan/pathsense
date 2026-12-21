@@ -1,7 +1,8 @@
 """Audio output: Windows' built-in offline voice (SAPI) and a parking-sensor style 'sonar'.
 
 Speech is asynchronous: say() returns at once, so the camera loop never waits for the voice.
-Urgent cues use SAPI's 'purge' flag: they cut off whatever is being said.
+Urgent cues use SAPI's 'purge' flag: they cut off whatever is being said. The planner makes sure
+that one danger warning is never cut off by the next (see `saying_warning`).
 """
 import threading
 import time
@@ -17,6 +18,7 @@ class Speaker:
         self.enabled = enabled
         self.voice = None
         self.log = deque(maxlen=8)   # (clock time, text, urgent, reason) for the screen
+        self._warning = False        # was the last thing we said a danger warning?
         try:
             import comtypes.client
 
@@ -27,16 +29,30 @@ class Speaker:
 
     @property
     def speaking(self) -> bool:
+        """True from the moment say() hands text to the voice until it has all been spoken.
+        (SAPI's RunningState alone says 'not speaking' for the first ~0.2 s while the voice
+        starts up: longer than one camera frame.)"""
         if self.voice is None or not self.enabled:
             return False
         try:
-            return self.voice.Status.RunningState == SRSE_IS_SPEAKING
+            return not self.voice.WaitUntilDone(0)
         except Exception:
-            return False
+            try:
+                return self.voice.Status.RunningState == SRSE_IS_SPEAKING
+            except Exception:
+                return False
 
-    def say(self, text: str, urgent: bool = False, reason: str = ""):
+    @property
+    def saying_warning(self) -> bool:
+        """True while a danger warning (say(..., warning=True)) is still being spoken."""
+        return self._warning and self.speaking
+
+    def say(self, text: str, urgent: bool = False, reason: str = "", warning: bool = False):
+        """warning=True marks a danger warning from the planner, as opposed to an answer the user
+        asked for. Both are urgent (they interrupt), but only a warning holds back the next warning."""
         self.log.appendleft((time.strftime("%H:%M:%S"), text, urgent, reason))
         print(f"[{'URGENT' if urgent else 'cue   '}] {text}   ({reason})" if reason else f"[cue   ] {text}")
+        self._warning = warning
         if self.voice is not None and self.enabled:
             try:
                 self.voice.Speak(text, SVSF_ASYNC | (SVSF_PURGE if urgent else 0))

@@ -4,7 +4,9 @@ Talking about every object every frame would be useless noise. So each frame we 
 of candidate cues, give each a priority, and speak at most one, following these rules:
 
   1. URGENT cues (something within ~1 m in front of you, or at head height) are spoken at once
-     and interrupt whatever is being said.
+     and interrupt whatever is being said, except another warning: cutting a warning off after
+     a fraction of a second leaves only a confusing fragment, so the next warning waits until it
+     has finished, and is spoken then only if it still applies.
   2. Otherwise, wait until the voice is free and at least `min_gap_s` has passed.
   3. Pick the highest-priority candidate that has not been said recently. The same object is
      not repeated for `repeat_after_s` seconds, unless it is now clearly closer.
@@ -118,8 +120,9 @@ class CuePlanner:
             out.append(Cue("Path clear ahead.", 10, False, "heartbeat", "long silence"))
         return out
 
-    def update(self, dets, zones, t: float, speaking: bool):
-        """Returns the Cue to speak now, or None."""
+    def update(self, dets, zones, t: float, speaking: bool, warning_speaking: bool = False):
+        """Returns the Cue to speak now, or None.
+        speaking: the voice is busy. warning_speaking: what it is saying is an urgent warning."""
         cands = self.candidates(dets, zones, t)
         path_cands = [c for c in cands if c.key.startswith("path")]
         if path_cands and all(self._recently_said(c.key, t) for c in path_cands):
@@ -131,7 +134,8 @@ class CuePlanner:
 
         urgent = [c for c in cands if c.urgent and not stale(c)]
         if urgent:
-            chosen = max(urgent, key=lambda c: c.priority)
+            if not warning_speaking:   # never cut off a warning that is still being spoken
+                chosen = max(urgent, key=lambda c: c.priority)
         elif not speaking and t - self.last_cue_t >= self.cfg.min_gap_s:
             fresh = [c for c in cands if not stale(c)]
             if fresh:

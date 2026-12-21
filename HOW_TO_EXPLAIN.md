@@ -134,14 +134,17 @@ Test this tonight before promising it.
 ### `planner.py`: the reasoning layer (what to say next)
 - **Danger score** = class weight × proximity (2 ÷ distance) × centrality × approach.
   *"A car matters more than a chair, close more than far, in front more than at the side."*
-- Rules: **urgent** (within 1 m, in front) interrupts at once; otherwise wait for the voice to be free and
+- Rules: **urgent** (within 1 m, in front) interrupts at once, but never another warning: that one is
+  allowed to finish first, so the user never hears half a word; otherwise wait for the voice to be free and
   2 s since the last cue; never repeat the same object within 8 s **unless it is 25% closer**; never
   announce small objects (cups, phones) while walking; say "Path clear" when the path opens; reassure after 12 s of silence.
 - The screen shows **why** each cue was chosen.
 
 ### `speech.py`
 - Windows' built-in **offline** voice (SAPI). Asynchronous, so the camera never waits for the voice.
-  Urgent cues **purge** what is being said. Sonar: beeps every 0.06–0.9 s depending on distance.
+  Urgent cues **purge** what is being said (except a warning still in progress, see above).
+  "Busy" is measured from the moment text is sent, because the voice takes ~0.2 s to start.
+  Sonar: beeps every 0.06–0.9 s depending on distance.
 
 ### `reader.py`, `colours.py`, `scene.py`
 - **OCR**: one network finds text regions (DBNet), another reads each line (CRNN); we sort lines top-to-bottom, left-to-right.

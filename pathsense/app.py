@@ -191,9 +191,9 @@ class PathSense:
         self.distances.update(dets, inv_depth, nearness, frame.shape, t)
         self.tracker.update(dets, t)
         zones = self.zones.update(inv_depth, nearness, dets, self.distances, frame.shape)
-        cue = self.planner.update(dets, zones, t, self.speaker.speaking)
+        cue = self.planner.update(dets, zones, t, self.speaker.speaking, self.speaker.saying_warning)
         if cue is not None:
-            self.speaker.say(cue.text, cue.urgent, cue.reason)
+            self.speaker.say(cue.text, cue.urgent, cue.reason, warning=cue.urgent)
         self.sonar.set_distance(zones.nearest_ahead_m)
         t2 = time.perf_counter()
         timings = {"det_ms": det_ms, "depth_ms": depth_ms, "plan_ms": 1000 * (t2 - t1),
