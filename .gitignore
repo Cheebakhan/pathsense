@@ -8,6 +8,9 @@ __pycache__/
 models/
 *.onnx
 
+# Personal presentation notes: kept on the laptop, not published.
+/HOW_TO_EXPLAIN.md
+
 # Accidental duplicate of the whole project inside the package folder.
 # The real package is only the .py files in pathsense/.
 /pathsense/.venv/
