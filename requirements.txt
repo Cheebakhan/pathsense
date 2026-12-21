@@ -1,0 +1,8 @@
+numpy
+opencv-python
+onnxruntime
+rapidocr_onnxruntime
+comtypes
+# only for tests and the evaluation tools
+pytest
+scikit-image

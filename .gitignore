@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Model weights (~100 MB). Get them with: python tools/download_models.py
+models/
+*.onnx
+
+# Accidental duplicate of the whole project inside the package folder.
+# The real package is only the .py files in pathsense/.
+/pathsense/.venv/
+/pathsense/.pytest_cache/
+/pathsense/models/
+/pathsense/pathsense/
+/pathsense/results/
+/pathsense/tests/
+/pathsense/tools/
+/pathsense/run.py
+/pathsense/README.md
+/pathsense/HOW_TO_EXPLAIN.md
+/pathsense/PathSense.bat
+/pathsense/requirements.txt
